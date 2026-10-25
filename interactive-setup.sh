@@ -13,14 +13,17 @@ case "$(uname -s)" in
     fi
     # shellcheck disable=SC1091
     . /etc/os-release
-    case "${ID:-}" in
-      arch) platform=arch ;;
-      ubuntu) platform=ubuntu ;;
-      *)
-        echo "Nicht unterstützte Linux-Distribution: ${ID:-unbekannt}. Unterstützt: Arch, Ubuntu." >&2
-        exit 1
-        ;;
-    esac
+    if command -v pacman >/dev/null 2>&1; then
+      platform=arch
+    else
+      case "${ID:-}" in
+        ubuntu) platform=ubuntu ;;
+        *)
+          echo "Nicht unterstützte Linux-Distribution: ${ID:-unbekannt}. Unterstützt: Arch-basierte Systeme (pacman), Ubuntu." >&2
+          exit 1
+          ;;
+      esac
+    fi
     ;;
   *)
     echo "Nicht unterstützte Plattform: $(uname -s). Unterstützt: macOS, Arch, Ubuntu." >&2
@@ -53,9 +56,13 @@ if [[ ! -t 0 || ! -t 1 ]]; then
 fi
 
 original_tty=$(stty -g)
-cleanup() {
+restore_tty() {
   stty "$original_tty" 2>/dev/null || true
-  printf '\033[?1006l\033[?1000l\033[?25h\033[?1049l'
+  printf '\033[?1006l\033[?1000l\033[?25h'
+}
+cleanup() {
+  restore_tty
+  printf '\033[?1049l'
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -64,10 +71,12 @@ trap 'exit 143' TERM
 checked=()
 for _ in "${programs[@]}"; do checked+=(0); done
 cursor=0
+selection_heading='Setup'
+selection_instruction='Enter führt Installation und Stow-Verknüpfung aus.'
 
 draw_checklist() {
   printf '\033[2J\033[H'
-  printf 'Setup für %s\n' "$platform"
+  printf '%s für %s\n' "$selection_heading" "$platform"
   printf 'Pfeile: navigieren   Leertaste: auswählen   Enter: starten   q: abbrechen\n\n'
   for i in "${!programs[@]}"; do
     marker=' '
@@ -76,7 +85,7 @@ draw_checklist() {
     (( i == cursor )) && pointer='>'
     printf '%s [%s] %s\n' "$pointer" "$marker" "${programs[$i]}"
   done
-  printf '\nMit Enter werden Installation und Stow-Verknüpfung ausgeführt.\n'
+  printf '\n%s\n' "$selection_instruction"
 }
 
 toggle_current() {
@@ -94,7 +103,7 @@ while true; do
   draw_checklist
   IFS= read -r -s -n 1 key
   case "$key" in
-    $'\n'|$'\r') break ;;
+    ''|$'\n'|$'\r') break ;;
     ' ') toggle_current ;;
     q|Q) echo 'Auswahl abgebrochen.'; exit 0 ;;
     $'\033')
@@ -103,8 +112,8 @@ while true; do
       if IFS= read -r -s -n 1 -t 0.05 key && [[ "$key" == '[' ]]; then
         if IFS= read -r -s -n 1 -t 0.05 key; then
           case "$key" in
-            A) (( cursor > 0 )) && ((cursor--)) ;;
-            B) (( cursor + 1 < ${#programs[@]} )) && ((cursor++)) ;;
+            A) (( cursor > 0 )) && cursor=$((cursor - 1)) ;;
+            B) (( cursor + 1 < ${#programs[@]} )) && cursor=$((cursor + 1)) ;;
             '<')
               mouse=''
               while IFS= read -r -s -n 1 -t 0.05 key; do
@@ -127,22 +136,25 @@ while true; do
   esac
 done
 
+# Keep the checklist's terminal screen for progress output, but restore normal
+# keyboard handling before running package managers and installers.
+restore_tty
+printf '\033[2J\033[H'
+trap - EXIT INT TERM
+
 selected=()
 for i in "${!programs[@]}"; do
   [[ "${checked[$i]}" == 1 ]] && selected+=("${programs[$i]}")
 done
 
 if (( ${#selected[@]} == 0 )); then
-  echo 'Keine Programme ausgewählt.'
+  echo '[setup] Enter bestätigt, aber es ist nichts ausgewählt. Mit Leertaste mindestens ein Programm markieren.'
   exit 0
 fi
-
-# Restore normal terminal handling before running package managers.
-cleanup
-trap - EXIT
+printf '[setup] Auswahl bestätigt: %s\n' "${selected[*]}"
 
 if ! command -v stow >/dev/null 2>&1; then
-  echo 'GNU Stow wird benötigt und wird jetzt installiert.'
+  echo '[setup] GNU Stow fehlt; Installation wird gestartet.'
   case "$platform" in
     macos)
       command -v brew >/dev/null 2>&1 || { echo 'Homebrew wird für die Stow-Installation benötigt.' >&2; exit 1; }
@@ -158,13 +170,128 @@ fi
 
 for program in "${selected[@]}"; do
   installer="$SCRIPTS_DIR/$program-$platform.sh"
-  [[ -f "$installer" ]] || { echo "Installationsscript fehlt: $installer" >&2; exit 1; }
+  [[ -f "$installer" ]] || { echo "[setup] Installationsscript fehlt: $installer" >&2; exit 1; }
 
-  echo "==> Installiere $program ($platform)"
+  echo "[setup] Starte Installation: $program ($platform)"
   bash "$installer"
+  echo "[setup] Installation abgeschlossen: $program"
 
-  echo "==> Verknüpfe $program mit ~/.config"
-  stow --dir="$ROOT_DIR" --target="$HOME" "$program"
+  echo "[setup] Verknüpfe $program mit ~/.config"
+  if stow_output=$(stow --dir="$ROOT_DIR" --target="$HOME" "$program" 2>&1); then
+    [[ -n "$stow_output" ]] && printf '%s\n' "$stow_output"
+    echo "[setup] Verknüpfung abgeschlossen: $program"
+  else
+    stow_status=$?
+    echo "[setup] Stow fehlgeschlagen für $program (Exit-Code $stow_status):" >&2
+    if [[ -n "$stow_output" ]]; then
+      printf '%s\n' "$stow_output" >&2
+    else
+      echo '[setup] Stow hat keine Fehlerdetails ausgegeben.' >&2
+    fi
+    echo "[setup] Fahre mit dem nächsten Paket fort."
+  fi
 done
 
-echo 'Setup abgeschlossen.'
+echo '[setup] Erstes Setup abgeschlossen.'
+echo '[setup] Wähle Pakete für einen erneuten Stow-Versuch.'
+
+# Limit the retry checklist to packages selected on the first screen.
+programs=("${selected[@]}")
+selection_heading='Stow erneut versuchen'
+selection_instruction='WARNUNG: Enter löscht die passenden Dateien/Ordner unter ~/.config samt Inhalt dauerhaft und versucht danach Stow erneut.'
+checked=()
+for _ in "${programs[@]}"; do checked+=(0); done
+cursor=0
+stty -echo -icanon min 1 time 0
+printf '\033[?25l\033[?1000h\033[?1006h'
+trap 'restore_tty' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+while true; do
+  draw_checklist
+  IFS= read -r -s -n 1 key
+  case "$key" in
+    ''|$'\n'|$'\r') break ;;
+    ' ') toggle_current ;;
+    q|Q)
+      restore_tty
+      trap - EXIT INT TERM
+      echo '[setup] Erneuter Stow-Versuch abgebrochen.'
+      exit 0
+      ;;
+    $'\033')
+      if IFS= read -r -s -n 1 -t 0.05 key && [[ "$key" == '[' ]]; then
+        if IFS= read -r -s -n 1 -t 0.05 key; then
+          case "$key" in
+            A) (( cursor > 0 )) && cursor=$((cursor - 1)) ;;
+            B) (( cursor + 1 < ${#programs[@]} )) && cursor=$((cursor + 1)) ;;
+            '<')
+              mouse=''
+              while IFS= read -r -s -n 1 -t 0.05 key; do
+                [[ "$key" == M || "$key" == m ]] && break
+                mouse+="$key"
+              done
+              if [[ "$key" == M && "$mouse" =~ ^[0-9]+\;[0-9]+\;[0-9]+$ ]]; then
+                IFS=';' read -r button mouse_x mouse_y <<< "$mouse"
+                row=$((mouse_y - 4))
+                if (( button % 4 == 0 && row >= 0 && row < ${#programs[@]} )); then
+                  cursor=$row
+                  toggle_current
+                fi
+              fi
+              ;;
+          esac
+        fi
+      fi
+      ;;
+  esac
+done
+
+restore_tty
+printf '\033[2J\033[H'
+trap - EXIT INT TERM
+
+retry_selected=()
+for i in "${!programs[@]}"; do
+  [[ "${checked[$i]}" == 1 ]] && retry_selected+=("${programs[$i]}")
+done
+
+if (( ${#retry_selected[@]} == 0 )); then
+  echo '[setup] Keine Pakete für den erneuten Stow-Versuch ausgewählt.'
+  exit 0
+fi
+printf '[setup] Erneuter Stow-Versuch für: %s\n' "${retry_selected[*]}"
+
+for program in "${retry_selected[@]}"; do
+  package_config="$ROOT_DIR/$program/.config"
+  echo "[setup] Entferne bestehende .config-Pfade für $program"
+  if [[ -d "$package_config" ]]; then
+    while IFS= read -r -d '' source_path; do
+      target_path="$HOME/.config/${source_path##*/}"
+      if [[ -e "$target_path" || -L "$target_path" ]]; then
+        echo "[setup] Lösche $target_path"
+        rm -rf -- "$target_path"
+      fi
+    done < <(find "$package_config" -mindepth 1 -maxdepth 1 -print0)
+  else
+    echo "[setup] $program enthält kein .config-Verzeichnis; Stow wird trotzdem versucht."
+  fi
+
+  echo "[setup] Wiederhole Stow für $program"
+  if stow_output=$(stow --dir="$ROOT_DIR" --target="$HOME" "$program" 2>&1); then
+    [[ -n "$stow_output" ]] && printf '%s\n' "$stow_output"
+    echo "[setup] Erneute Verknüpfung abgeschlossen: $program"
+  else
+    stow_status=$?
+    echo "[setup] Stow erneut fehlgeschlagen für $program (Exit-Code $stow_status):" >&2
+    if [[ -n "$stow_output" ]]; then
+      printf '%s\n' "$stow_output" >&2
+    else
+      echo '[setup] Stow hat keine Fehlerdetails ausgegeben.' >&2
+    fi
+    echo '[setup] Fahre mit dem nächsten Paket fort.'
+  fi
+done
+
+echo '[setup] Setup und erneute Stow-Versuche abgeschlossen.'
