@@ -39,6 +39,10 @@ for installer in "$SCRIPTS_DIR"/*-"$platform".sh; do
   program="${installer##*/}"
   program="${program%-"$platform".sh}"
   [[ -d "$ROOT_DIR/$program" ]] || continue
+  # These packages use Omarchy's Lua API, shell or theme files.
+  case "$program" in
+    alacritty|bash|foot|hypr|omarchy) [[ -d /usr/share/omarchy ]] || continue ;;
+  esac
   programs+=("$program")
   items+=("$program" "$program" OFF)
 done
@@ -168,6 +172,11 @@ if ! command -v stow >/dev/null 2>&1; then
   esac
 fi
 
+stow_package() {
+  stow --no-folding --ignore='[.]DS_Store$' --dir="$ROOT_DIR" --target="$HOME" "$1"
+}
+
+failed=()
 for program in "${selected[@]}"; do
   installer="$SCRIPTS_DIR/$program-$platform.sh"
   [[ -f "$installer" ]] || { echo "[setup] Installationsscript fehlt: $installer" >&2; exit 1; }
@@ -176,12 +185,13 @@ for program in "${selected[@]}"; do
   bash "$installer"
   echo "[setup] Installation abgeschlossen: $program"
 
-  echo "[setup] Verknüpfe $program mit ~/.config"
-  if stow_output=$(stow --dir="$ROOT_DIR" --target="$HOME" "$program" 2>&1); then
+  echo "[setup] Verknüpfe $program mit $HOME"
+  if stow_output=$(stow_package "$program" 2>&1); then
     [[ -n "$stow_output" ]] && printf '%s\n' "$stow_output"
     echo "[setup] Verknüpfung abgeschlossen: $program"
   else
     stow_status=$?
+    failed+=("$program")
     echo "[setup] Stow fehlgeschlagen für $program (Exit-Code $stow_status):" >&2
     if [[ -n "$stow_output" ]]; then
       printf '%s\n' "$stow_output" >&2
@@ -193,12 +203,12 @@ for program in "${selected[@]}"; do
 done
 
 echo '[setup] Erstes Setup abgeschlossen.'
+if (( ${#failed[@]} == 0 )); then exit 0; fi
 echo '[setup] Wähle Pakete für einen erneuten Stow-Versuch.'
 
-# Limit the retry checklist to packages selected on the first screen.
-programs=("${selected[@]}")
+programs=("${failed[@]}")
 selection_heading='Stow erneut versuchen'
-selection_instruction='WARNUNG: Enter löscht die passenden Dateien/Ordner unter ~/.config samt Inhalt dauerhaft und versucht danach Stow erneut.'
+selection_instruction='Enter sichert kollidierende Dateien unter ~/dotfiles-backup.* und versucht Stow erneut.'
 checked=()
 for _ in "${programs[@]}"; do checked+=(0); done
 cursor=0
@@ -263,27 +273,48 @@ if (( ${#retry_selected[@]} == 0 )); then
 fi
 printf '[setup] Erneuter Stow-Versuch für: %s\n' "${retry_selected[*]}"
 
+package_dirs=()
 for program in "${retry_selected[@]}"; do
-  package_config="$ROOT_DIR/$program/.config"
-  echo "[setup] Entferne bestehende .config-Pfade für $program"
-  if [[ -d "$package_config" ]]; then
-    while IFS= read -r -d '' source_path; do
-      target_path="$HOME/.config/${source_path##*/}"
-      if [[ -e "$target_path" || -L "$target_path" ]]; then
-        echo "[setup] Lösche $target_path"
-        rm -rf -- "$target_path"
-      fi
-    done < <(find "$package_config" -mindepth 1 -maxdepth 1 -print0)
-  else
-    echo "[setup] $program enthält kein .config-Verzeichnis; Stow wird trotzdem versucht."
-  fi
+  package_dirs+=("$ROOT_DIR/$program")
+done
 
+# Check parent paths before moving anything. Never follow a redirected directory.
+while IFS= read -r -d '' dir; do
+  target="$HOME/${dir#"$ROOT_DIR"/*/}"
+  if [[ -L $target || ( -e $target && ! -d $target ) ]]; then
+    echo "Resolve directory conflict first: $target" >&2
+    exit 1
+  fi
+done < <(find "${package_dirs[@]}" -mindepth 1 -type d -print0)
+
+backup=
+while IFS= read -r -d '' src; do
+  rel=${src#"$ROOT_DIR"/*/}
+  target="$HOME/$rel"
+  if [[ -L $target && $target -ef $src ]]; then continue; fi
+  if [[ -e $target || -L $target ]]; then
+    if [[ -d $target && ! -L $target ]]; then
+      echo "Unexpected directory: $target" >&2
+      exit 1
+    fi
+    if [[ -z $backup ]]; then
+      backup=$(mktemp -d "$HOME/dotfiles-backup.XXXXXXXX")
+      echo "Saving existing files in $backup"
+    fi
+    mkdir -p "$backup/$(dirname "$rel")"
+    mv -- "$target" "$backup/$rel"
+  fi
+done < <(find "${package_dirs[@]}" -type f ! -name .DS_Store -print0)
+
+result=0
+for program in "${retry_selected[@]}"; do
   echo "[setup] Wiederhole Stow für $program"
-  if stow_output=$(stow --dir="$ROOT_DIR" --target="$HOME" "$program" 2>&1); then
+  if stow_output=$(stow_package "$program" 2>&1); then
     [[ -n "$stow_output" ]] && printf '%s\n' "$stow_output"
     echo "[setup] Erneute Verknüpfung abgeschlossen: $program"
   else
     stow_status=$?
+    result=1
     echo "[setup] Stow erneut fehlgeschlagen für $program (Exit-Code $stow_status):" >&2
     if [[ -n "$stow_output" ]]; then
       printf '%s\n' "$stow_output" >&2
@@ -295,3 +326,4 @@ for program in "${retry_selected[@]}"; do
 done
 
 echo '[setup] Setup und erneute Stow-Versuche abgeschlossen.'
+exit "$result"
