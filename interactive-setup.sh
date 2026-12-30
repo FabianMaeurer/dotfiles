@@ -41,10 +41,7 @@ for installer in "$SCRIPTS_DIR"/*-"$platform".sh; do
   [[ -d "$ROOT_DIR/$program" ]] || continue
   # These packages use Omarchy's Lua API, shell or theme files.
   case "$program" in
-    omaface)
-      command -v omaface >/dev/null || continue
-      [[ -f "$HOME/.config/omarchy/plugins/io.github.l0adn9.omaface/LockView.qml" ]] || continue ;;
-    alacritty|bash|foot|hypr|omarchy) [[ -d /usr/share/omarchy ]] || continue ;;
+    alacritty|bash|foot|hypr|omarchy|omaface) [[ -d /usr/share/omarchy ]] || continue ;;
   esac
   programs+=("$program")
   items+=("$program" "$program" OFF)
@@ -185,7 +182,7 @@ for program in "${selected[@]}"; do
   [[ -f "$installer" ]] || { echo "[setup] Installationsscript fehlt: $installer" >&2; exit 1; }
 
   echo "[setup] Starte Installation: $program ($platform)"
-  bash "$installer"
+  if [[ $program != omaface ]]; then bash "$installer"; fi
   echo "[setup] Installation abgeschlossen: $program"
 
   echo "[setup] Verknüpfe $program mit $HOME"

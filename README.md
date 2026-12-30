@@ -59,21 +59,24 @@ its user service.
 
 ## omaFace lock screen
 
-Install and set up [omaFace](https://github.com/L0adn9/omaface) on each
-machine before enabling its shell integration. The tracked shell.json currently
-references omaFace and Voxtype and disables stock polkit. On a machine without
-those plugins, keep the working local shell.json until they are configured.
-
-Select **omaface** in the checklist after setup, or run these from the clone.
+Run from an unlocked Omarchy session as your normal user with Stow installed.
+Select **omaface** in the checklist or run the existing installer directly.
 
 ```bash
-stow --no-folding -t "$HOME" omaface
-bash scripts/omaface-arch.sh --apply
+./scripts/omaface-arch.sh
 ```
+
+This installs [omaFace](https://github.com/L0adn9/omaface) from the reference
+revision if missing, prompts for local enrollment if needed, enables face
+authentication for lock, sudo and polkit, and disables it for login. It
+switches from fabi.lock to omaFace, restarts the shell and checks both
+password and face support. If the switch fails it requests the stock lock
+and polkit plugins. Run `./scripts/omaface-arch.sh --check` to check the
+session without changing it and `omaface test` to test actual recognition.
 
 Stow links the editable source at ~/.config/omaface/LockView.qml.
 Omarchy rejects symlinks inside plugin directories, so the helper validates
-a temporary plugin and installs a regular copy. Run the second command again
+a temporary plugin and installs a regular copy. Run `./scripts/omaface-arch.sh --view-only`
 after editing the source or rebuilding omaFace. It stops on unfamiliar layouts.
 Backups are in ~/.local/state/omaface-view/. Unstowing removes the source link
 only. Use `omaface sync` to regenerate the vendor plugin. Enrollment, camera
