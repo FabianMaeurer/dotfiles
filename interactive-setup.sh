@@ -41,6 +41,9 @@ for installer in "$SCRIPTS_DIR"/*-"$platform".sh; do
   [[ -d "$ROOT_DIR/$program" ]] || continue
   # These packages use Omarchy's Lua API, shell or theme files.
   case "$program" in
+    omaface)
+      command -v omaface >/dev/null || continue
+      [[ -f "$HOME/.config/omarchy/plugins/io.github.l0adn9.omaface/LockView.qml" ]] || continue ;;
     alacritty|bash|foot|hypr|omarchy) [[ -d /usr/share/omarchy ]] || continue ;;
   esac
   programs+=("$program")
@@ -188,6 +191,7 @@ for program in "${selected[@]}"; do
   echo "[setup] Verknüpfe $program mit $HOME"
   if stow_output=$(stow_package "$program" 2>&1); then
     [[ -n "$stow_output" ]] && printf '%s\n' "$stow_output"
+    if [[ $program == omaface ]]; then bash "$installer" --apply; fi
     echo "[setup] Verknüpfung abgeschlossen: $program"
   else
     stow_status=$?
@@ -311,6 +315,7 @@ for program in "${retry_selected[@]}"; do
   echo "[setup] Wiederhole Stow für $program"
   if stow_output=$(stow_package "$program" 2>&1); then
     [[ -n "$stow_output" ]] && printf '%s\n' "$stow_output"
+    if [[ $program == omaface ]]; then bash "$SCRIPTS_DIR/omaface-arch.sh" --apply; fi
     echo "[setup] Erneute Verknüpfung abgeschlossen: $program"
   else
     stow_status=$?

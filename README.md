@@ -57,11 +57,27 @@ its user service.
 ./scripts/omarchy-extras.sh voxtype
 ```
 
-The portable shell uses fabi.lock and stock Omarchy polkit. Set up
-[omaFace](https://github.com/L0adn9/omaface) separately per machine.
-Review changes to shell.json before staging it, especially disabled plugins
-and machine-specific authentication settings. No PAM or enrollment data is
-included. Check the lock screen before relying on it.
+## omaFace lock screen
+
+Install and set up [omaFace](https://github.com/L0adn9/omaface) on each
+machine before enabling its shell integration. The tracked shell.json currently
+references omaFace and Voxtype and disables stock polkit. On a machine without
+those plugins, keep the working local shell.json until they are configured.
+
+Select **omaface** in the checklist after setup, or run these from the clone.
+
+```bash
+stow --no-folding -t "$HOME" omaface
+bash scripts/omaface-arch.sh --apply
+```
+
+Stow links the editable source at ~/.config/omaface/LockView.qml.
+Omarchy rejects symlinks inside plugin directories, so the helper validates
+a temporary plugin and installs a regular copy. Run the second command again
+after editing the source or rebuilding omaFace. It stops on unfamiliar layouts.
+Backups are in ~/.local/state/omaface-view/. Unstowing removes the source link
+only. Use `omaface sync` to regenerate the vendor plugin. Enrollment, camera
+settings and PAM stay local.
 
 To unlink one package, run `stow --no-folding -D -t "$HOME" hypr`, replacing
 hypr with the package name. Restore its original files from the backup directory.
