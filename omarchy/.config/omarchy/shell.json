@@ -62,6 +62,9 @@
           "id": "omarchy.tray"
         },
         {
+          "id": "io.github.l0adn9.omaface-bar"
+        },
+        {
           "id": "omarchy.keyboard-layout"
         },
         {
@@ -122,6 +125,9 @@
     },
     {
       "id": "fabi.dock"
+    },
+    {
+      "id": "fabi.lock"
     }
   ],
   "version": 1
