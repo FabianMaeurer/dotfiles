@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Route desktop audio to the Omarchy Wireless Display AirPlay session."""
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+
+SINK = "omarchy_airplay"
+PID_FILE = Path(os.environ["XDG_RUNTIME_DIR"]) / "omarchy-wireless-display/airplay-daemon.pid"
+
+
+def pulse(*args):
+    return subprocess.check_output(["pactl", *map(str, args)], text=True).strip()
+
+
+def streams(kind):
+    return json.loads(pulse("-f", "json", "list", kind))
+
+
+def captures():
+    try:
+        daemon = int(PID_FILE.read_text())
+        if Path(f"/proc/{daemon}/comm").read_text().strip() != "doubletake":
+            return []
+    except (OSError, ValueError):
+        return []
+    result = []
+    for stream in streams("source-outputs"):
+        props = stream["properties"]
+        if props.get("application.process.binary") != "gst-launch-1.0":
+            continue
+        try:
+            pid = int(props["application.process.id"])
+            parent = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[1])
+        except (OSError, KeyError, ValueError):
+            continue
+        if parent == daemon and props.get("stream.capture.sink") in ("true", True):
+            result.append(stream["index"])
+    return result
+
+
+class Route:
+    def __init__(self):
+        self.module = None
+        self.routed = set()
+
+    def update(self):
+        active = set(captures())
+        if not active:
+            self.restore()
+            return
+        if self.module is None:
+            self.old = pulse("get-default-sink")
+            if self.old == "wohnzimmer_cast":  # An existing temporary route owns this session.
+                return
+            original = next(s["index"] for s in streams("sinks") if s["name"] == self.old)
+            playing = [s["index"] for s in streams("sink-inputs") if s["sink"] == original]
+            self.module = pulse("load-module", "module-null-sink", f"sink_name={SINK}",
+                                "rate=44100", "sink_properties=device.description=AirPlay")
+            pulse("set-sink-volume", SINK, "50%")
+            pulse("set-default-sink", SINK)
+            for index in playing:
+                subprocess.run(["pactl", "move-sink-input", str(index), SINK])
+        for index in active - self.routed:
+            pulse("move-source-output", index, SINK + ".monitor")
+        self.routed = active
+
+    def restore(self):
+        if self.module is None:
+            return
+        try:
+            if pulse("get-default-sink") == SINK:
+                pulse("set-default-sink", self.old)
+        finally:
+            pulse("unload-module", self.module)
+            self.module = None
+            self.routed.clear()
+
+
+def stop(*_):
+    raise SystemExit
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, stop)
+    route = Route()
+    with subprocess.Popen(["pactl", "subscribe"], stdout=subprocess.PIPE, text=True,
+                          env=dict(os.environ, LC_ALL="C")) as events:
+        try:
+            route.update()
+            for event in events.stdout:
+                if "on source-output " in event:
+                    route.update()
+        finally:
+            events.terminate()
+            route.restore()

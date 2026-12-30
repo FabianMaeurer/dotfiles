@@ -123,13 +123,16 @@ Item {
   // Bound to the central [menu] section in shell.toml via Commons.Color.qml.
   // Each color already includes its alpha companion (composed in the
   // singleton), so consumers can drop them straight into a Rectangle.
-  property color background: root.dmenuActive ? Commons.Color.menu.background : "#fa10142b"
-  property color foreground: root.dmenuActive ? Commons.Color.menu.text : "#e8e7ff"
-  property color border: root.dmenuActive ? Commons.Color.menu.border : "#777bc0"
+  property color background: Commons.Color.menu.background
+  property color foreground: Commons.Color.menu.text
+  property color border: Commons.Color.menu.border
   property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
-  property color scrim: root.dmenuActive ? Commons.Color.menu.scrim : "#8906091b"
-  property color selectedBackground: root.dmenuActive ? Commons.Color.menu.selectedBackground : "#383a64"
-  property color selectedText: root.dmenuActive ? Commons.Color.menu.selectedText : "#ffdbbe"
+  property color scrim: Commons.Color.menu.scrim
+  property color selectedBackground: Commons.Color.menu.selectedBackground
+  property color selectedText: Commons.Color.menu.selectedText
+  readonly property color accent: Commons.Color.accent
+  readonly property color softAccent: Util.mix(root.accent, root.foreground, 0.35)
+  readonly property color strongAccent: Util.mix(root.accent, root.foreground, 0.15)
   property color selectedBorder: Commons.Color.menu.selectedBorder
   property var selectedBorderSpec: Border.surfaceSpec("menu", "selected-border", selectedBorder, 0)
   readonly property real rowReservedBorderLeft: Border.left(selectedBorderSpec)
@@ -1531,9 +1534,9 @@ Item {
         gradient: Gradient {
           orientation: Gradient.Horizontal
           GradientStop { position: 0; color: "transparent" }
-          GradientStop { position: 0.32; color: "#94deff" }
-          GradientStop { position: 0.58; color: "#cab4ff" }
-          GradientStop { position: 0.78; color: "#ffcead" }
+          GradientStop { position: 0.32; color: root.accent }
+          GradientStop { position: 0.58; color: root.strongAccent }
+          GradientStop { position: 0.78; color: root.softAccent }
           GradientStop { position: 1; color: "transparent" }
         }
         visible: !root.dmenuActive
@@ -1644,8 +1647,8 @@ Item {
             visible: !root.dmenuActive
             anchors.fill: parent
             radius: Style.space(13)
-            color: "#1d2341"
-            border.color: root.filterText ? "#91dfff" : "#495381"
+            color: Util.alpha(root.foreground, 0.06)
+            border.color: root.filterText ? root.accent : Util.alpha(root.foreground, 0.24)
             Text {
               visible: !backButton.visible
               anchors.left: parent.left
@@ -1654,14 +1657,14 @@ Item {
               text: "›_"
               font.pixelSize: Style.font.title
               font.bold: true
-              color: "#91dfff"
+              color: root.accent
             }
             Text {
               anchors.right: parent.right
               anchors.rightMargin: Style.space(14)
               anchors.verticalCenter: parent.verticalCenter
               text: root.filterText ? displayModel.count : "ESC"
-              color: "#babde9"
+              color: Util.alpha(root.foreground, 0.7)
               font.pixelSize: Style.font.caption
               font.letterSpacing: 1
             }
@@ -1728,9 +1731,9 @@ Item {
               width: (parent.width - (root.shortcuts.length - 1) * parent.spacing) / root.shortcuts.length
               height: parent.height
               radius: Style.space(11)
-              color: quickMouse.containsMouse ? "#414875" : "#242945"
-              property color accent: ["#91dfff","#c7baff","#ffcead"][index]
-              border.color: quickMouse.containsMouse ? accent : "#393e67"
+              color: quickMouse.containsMouse ? Util.alpha(accent, 0.18) : Util.alpha(root.foreground, 0.07)
+              property color accent: [root.accent, root.strongAccent, root.softAccent][index]
+              border.color: quickMouse.containsMouse ? accent : Util.alpha(root.foreground, 0.15)
               Row {
                 anchors.centerIn: parent
                 spacing: Style.space(8)
@@ -1823,7 +1826,7 @@ Item {
                 width: Style.space(3)
                 height: parent.height - Style.space(18)
                 radius: Math.min(root.cornerRadius, Style.space(4))
-                color: "#ffcead"
+                color: root.accent
                 anchors.left: parent.left
                 anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8)
                 anchors.verticalCenter: parent.verticalCenter
@@ -1835,7 +1838,7 @@ Item {
                 visible: row.hasIcon && !row.isApp
                 readonly property string glyphFont: row.altVariant ? row.altVariant.iconFont : row.iconFont
                 text: row.altVariant ? row.altVariant.icon : row.icon
-                color: row.hasCursor ? root.selectedText : "#bdbbff"
+                color: row.hasCursor ? root.selectedText : Util.alpha(root.foreground, 0.7)
                 font.family: glyphFont.length > 0 ? glyphFont : root.fontFamily
                 font.pixelSize: Style.font.iconLarge
                 width: Style.space(36)

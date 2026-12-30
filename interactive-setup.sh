@@ -189,6 +189,7 @@ for program in "${selected[@]}"; do
   if stow_output=$(stow_package "$program" 2>&1); then
     [[ -n "$stow_output" ]] && printf '%s\n' "$stow_output"
     if [[ $program == omaface ]]; then bash "$installer" --apply; fi
+    if [[ $program == omarchy ]]; then systemctl --user enable --now airplay-audio.service; fi
     echo "[setup] Verknüpfung abgeschlossen: $program"
   else
     stow_status=$?
@@ -313,6 +314,7 @@ for program in "${retry_selected[@]}"; do
   if stow_output=$(stow_package "$program" 2>&1); then
     [[ -n "$stow_output" ]] && printf '%s\n' "$stow_output"
     if [[ $program == omaface ]]; then bash "$SCRIPTS_DIR/omaface-arch.sh" --apply; fi
+    if [[ $program == omarchy ]]; then systemctl --user enable --now airplay-audio.service; fi
     echo "[setup] Erneute Verknüpfung abgeschlossen: $program"
   else
     stow_status=$?

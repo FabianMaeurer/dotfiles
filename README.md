@@ -93,3 +93,17 @@ logo and hook under /etc and rebuilds the splash with sudo. To revert, move
 /etc/mkinitcpio.conf.d/zz-fabi-orbit.conf outside the config directory and run
 `sudo /usr/share/omarchy/bin/omarchy-update-boot-splash`. Verify the rebuild
 succeeds before rebooting.
+
+## Wireless Display and AirPlay
+
+Select **omarchy** in the Arch setup to install
+[Wireless Display](https://github.com/alchemy/omarchy-wireless-display)
+and Doubletake. The bar widget starts casting. The user service
+`airplay-audio.service` routes desktop playback to a virtual AirPlay
+output at 50% volume while Doubletake captures audio. The last disconnect
+restores the previous output unless you selected another one.
+
+To keep local speaker playback during mirroring, run
+`systemctl --user disable --now airplay-audio.service`.
+To restore automatic routing, run
+`systemctl --user enable --now airplay-audio.service`.

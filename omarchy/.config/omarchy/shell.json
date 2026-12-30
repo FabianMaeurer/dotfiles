@@ -62,6 +62,9 @@
           "id": "omarchy.tray"
         },
         {
+          "id": "omarchy-wireless-display"
+        },
+        {
           "id": "io.github.l0adn9.omaface-bar"
         },
         {
@@ -69,6 +72,9 @@
         },
         {
           "id": "omarchy.agents"
+        },
+        {
+          "id": "io.github.maikunari.magic-mouse"
         },
         {
           "id": "omarchy.bluetooth"
@@ -125,9 +131,6 @@
     },
     {
       "id": "fabi.dock"
-    },
-    {
-      "id": "fabi.lock"
     }
   ],
   "version": 1

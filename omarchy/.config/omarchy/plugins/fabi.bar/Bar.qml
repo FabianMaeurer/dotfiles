@@ -2189,7 +2189,7 @@ Item {
         anchors.fill: parent
         radius: 12
         border.width: root.glassy ? 1 : 0
-        border.color: Qt.rgba(0.78, 0.76, 1, 0.24)
+        border.color: Util.alpha(Commons.Color.accent, 0.24)
         color: root.transparent ? "transparent" : (root.glassy ? root.glassBackground : root.background)
       }
 

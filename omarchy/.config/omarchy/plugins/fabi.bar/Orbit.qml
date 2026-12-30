@@ -1,3 +1,4 @@
+import qs.Commons as Commons
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -6,6 +7,8 @@ import Quickshell.Hyprland
 
 Item {
     id: orbit
+    readonly property color tileFill: Commons.Util.alpha(Commons.Color.foreground, 0.07)
+    readonly property color hoverFill: Commons.Util.alpha(Commons.Color.accent, 0.2)
     property var desktop
     property string mode: ""
     property int selection: 0
@@ -62,7 +65,7 @@ Item {
         radius: parent.radius + 4
         color: "transparent"
         border.width: 2
-        border.color: "#91dfff"
+        border.color: Commons.Color.accent
         visible: orbit.selection === parent.navIndex
     }
     function toggle(which) {
@@ -123,7 +126,7 @@ Item {
         }
     }
     component Label: Text {
-        color: "#f5f2ff"
+        color: Commons.Color.foreground
         font.family: "sans-serif"
         font.pixelSize: 15
         elide: Text.ElideRight
@@ -133,7 +136,7 @@ Item {
         FocusRing {}
         property string caption
         signal chosen
-        color: pointer.containsMouse ? "#494974" : "#262b4e"
+        color: pointer.containsMouse ? orbit.hoverFill : orbit.tileFill
         radius: 14
         height: 48
         width: 155
@@ -166,7 +169,7 @@ Item {
         exclusionMode: ExclusionMode.Ignore
         Rectangle {
             anchors.fill: parent
-            color: "#aa060a20"
+            color: Commons.Util.alpha(Commons.Color.background, 0.67)
             focus: true
             Keys.priority: Keys.BeforeItem
             Keys.onPressed: event => {
@@ -196,8 +199,8 @@ Item {
                     }
                 }
                 radius: 28
-                color: "#f710152e"
-                border.color: "#676e75ae"
+                color: Commons.Util.alpha(Commons.Color.background, 0.97)
+                border.color: Commons.Util.alpha(Commons.Color.accent, 0.4)
                 MouseArea {
                     anchors.fill: parent
                 }
@@ -205,14 +208,14 @@ Item {
                     x: 28
                     y: 20
                     font.pixelSize: 25
-                    color: "#ffcead"
+                    color: Commons.Color.accent
                     text: plate.gridMode ? "Workspaces" : "Control center"
                 }
                 Label {
                     anchors.right: parent.right
                     anchors.rightMargin: 30
                     y: 29
-                    color: "#bdbbff"
+                    color: Commons.Util.alpha(Commons.Color.foreground, 0.8)
                     text: plate.gridMode ? "Tab   Display      ·      1–9 / 0   Workspace      ·      Arrows + Enter      ·      Esc" : "↑ ↓ ← →    ·    Enter    ·    Esc"
                 }
                 Column {
@@ -228,7 +231,7 @@ Item {
                             width: 1088
                             height: 396
                             Label {
-                                color: bank.index === orbit.selectedScreen ? "#91dfff" : "#bdbbff"
+                                color: bank.index === orbit.selectedScreen ? Commons.Color.accent : Commons.Util.alpha(Commons.Color.foreground, 0.8)
                                 text: (bank.modelData.name.startsWith("eDP") ? "Laptop" : bank.modelData.name) + "    ·    " + bank.modelData.width + " × " + bank.modelData.height + (bank.index === orbit.selectedScreen ? "     /     Selected" : "")
                                 font.bold: true
                             }
@@ -250,9 +253,9 @@ Item {
                                         width: 208
                                         height: 164
                                         radius: 15
-                                        color: hover.containsMouse ? "#41436e" : "#212747"
+                                        color: hover.containsMouse ? orbit.hoverFill : orbit.tileFill
                                         border.width: current ? 2 : 1
-                                        border.color: current ? "#ffcead" : "#505783"
+                                        border.color: current ? Commons.Color.accent : Commons.Util.alpha(Commons.Color.foreground, 0.25)
                                         scale: hover.containsMouse ? 1.035 : 1
                                         Behavior on scale {
                                             NumberAnimation {
@@ -263,7 +266,7 @@ Item {
                                             x: 14
                                             y: 10
                                             text: (cell.index + 1).toString().padStart(2, "0")
-                                            color: cell.current ? "#ffcead" : "#c7caff"
+                                            color: cell.current ? Commons.Color.accent : Commons.Color.foreground
                                             font.bold: true
                                         }
                                         Label {
@@ -293,7 +296,7 @@ Item {
                                                     width: Math.max(16, (info.size?.[0] || output.width) * 190 / output.width)
                                                     height: Math.max(14, (info.size?.[1] || output.height) * 110 / output.height)
                                                     radius: 4
-                                                    color: "#494f7a"
+                                                    color: Commons.Util.alpha(Commons.Color.foreground, 0.22)
                                                     Label {
                                                         anchors.centerIn: parent
                                                         width: parent.width - 6
@@ -353,17 +356,17 @@ Item {
                                 width: Quickshell.screens.length === 1 ? 492 : 240
                                 height: 78
                                 radius: 15
-                                color: pick.containsMouse ? "#40446e" : current ? "#37334c" : "#222845"
-                                border.color: current ? "#ffcead" : "#565c89"
+                                color: pick.containsMouse ? orbit.hoverFill : current ? Commons.Util.alpha(Commons.Color.accent, 0.12) : orbit.tileFill
+                                border.color: current ? Commons.Color.accent : Commons.Util.alpha(Commons.Color.foreground, 0.25)
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: 14
                                     width: 48
                                     height: Math.min(36, Math.round(width * display.modelData.height / display.modelData.width))
                                     radius: 4
-                                    color: "#161b36"
+                                    color: Commons.Color.background
                                     border.width: 2
-                                    border.color: display.current ? "#ffcead" : "#bdbbff"
+                                    border.color: display.current ? Commons.Color.accent : Commons.Util.alpha(Commons.Color.foreground, 0.8)
                                     Rectangle {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         y: parent.height + 3
@@ -380,11 +383,11 @@ Item {
                                     Label {
                                         width: display.width - 86
                                         text: (display.laptop ? "Laptop" : display.modelData.name) + (display.current ? "  •  Active" : "")
-                                        color: display.current ? "#ffcead" : "#f5f2ff"
+                                        color: display.current ? Commons.Color.accent : Commons.Color.foreground
                                     }
                                     Label {
                                         font.pixelSize: 13
-                                        color: "#bdbbff"
+                                        color: Commons.Util.alpha(Commons.Color.foreground, 0.8)
                                         text: display.monitor ? display.monitor.width + " × " + display.monitor.height : display.modelData.name
                                     }
                                 }

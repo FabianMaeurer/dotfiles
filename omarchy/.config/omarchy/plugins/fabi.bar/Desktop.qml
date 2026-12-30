@@ -1,3 +1,4 @@
+import qs.Commons as Commons
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -21,8 +22,8 @@ Item {
     }
     property var host: parent
     property date now: new Date()
-    property color peach: "#ffcead"
-    property color lilac: "#bdbbff"
+    readonly property color accent: Commons.Color.accent
+    readonly property color secondary: Commons.Util.alpha(Commons.Color.foreground, 0.8)
     property var weather: null
     property var player: Mpris.players.values.find(p => p.isPlaying) || Mpris.players.values[0] || null
     property real progress: 0
@@ -76,7 +77,7 @@ Item {
         }
     }
     component Label: Text {
-        color: "#f2efff"
+        color: Commons.Color.foreground
         font.pixelSize: 14
         font.family: "sans-serif"
         elide: Text.ElideRight
@@ -85,13 +86,13 @@ Item {
         font.pixelSize: 11
         font.bold: true
         font.letterSpacing: 2
-        color: desk.lilac
+        color: desk.secondary
     }
     component Card: Rectangle {
         width: 276
         radius: 20
-        color: "#dc10152e"
-        border.color: "#42bbb8ff"
+        color: Commons.Util.alpha(Commons.Color.background, 0.86)
+        border.color: Commons.Util.alpha(Commons.Color.accent, 0.26)
     }
     component Button: Rectangle {
         property string caption
@@ -99,11 +100,11 @@ Item {
         width: 40
         height: 29
         radius: 12
-        color: mouse.containsMouse ? "#555e609d" : "#302f3e87"
+        color: mouse.containsMouse ? Commons.Util.alpha(Commons.Color.accent, 0.24) : Commons.Util.alpha(Commons.Color.accent, 0.1)
         Label {
             anchors.centerIn: parent
             text: parent.caption
-            color: desk.peach
+            color: desk.accent
         }
         MouseArea {
             id: mouse
@@ -145,11 +146,11 @@ Item {
                         text: Qt.formatTime(desk.now, "HH:mm")
                         font.pixelSize: 68
                         font.weight: Font.Light
-                        color: desk.peach
+                        color: desk.accent
                     }
                     Label {
                         text: Qt.formatDate(desk.now, "d MMMM yyyy")
-                        color: desk.lilac
+                        color: desk.secondary
                     }
                 }
             }
@@ -165,7 +166,7 @@ Item {
                     x: 18
                     y: 36
                     font.pixelSize: 30
-                    color: desk.peach
+                    color: desk.accent
                     text: desk.weather?.current ? desk.weather.reportTempNum + desk.weather.tempUnit : "Open forecast"
                 }
                 Label {
@@ -178,7 +179,7 @@ Item {
                     x: 20
                     y: 108
                     width: 236
-                    color: desk.lilac
+                    color: desk.secondary
                     font.pixelSize: 12
                     text: (desk.weather?.forecastDays || []).slice(1, 4).map(d => desk.weather.dayName(d.date).slice(0, 3) + " " + desk.weather.bareTempForDay(d, "max")).join("     ")
                 }
@@ -201,12 +202,12 @@ Item {
                     width: 66
                     height: 66
                     radius: 14
-                    color: "#333962"
+                    color: Commons.Util.alpha(Commons.Color.foreground, 0.18)
                     Label {
                         anchors.centerIn: parent
                         text: "♫"
                         font.pixelSize: 30
-                        color: desk.peach
+                        color: desk.accent
                     }
                     Image {
                         anchors.fill: parent
@@ -227,7 +228,7 @@ Item {
                     x: 97
                     y: 79
                     width: 161
-                    color: desk.lilac
+                    color: desk.secondary
                     text: desk.player?.trackArtist || desk.player?.identity || "Waiting for audio"
                 }
                 Row {
@@ -245,7 +246,7 @@ Item {
                                 width: 5
                                 radius: 2.5
                                 height: 3 + (desk.player?.isPlaying ? (desk.bands[parent.index] || 0) * 37 : 0)
-                                color: Qt.tint(desk.lilac, Qt.rgba(1, 0.8, 0.66, parent.index / 33))
+                                color: Qt.tint(desk.secondary, Commons.Util.alpha(desk.accent, parent.index / 33))
                                 Behavior on height {
                                     NumberAnimation {
                                         duration: 85
@@ -260,12 +261,12 @@ Item {
                     y: 172
                     width: 236
                     height: 3
-                    color: "#494968"
+                    color: Commons.Util.alpha(Commons.Color.foreground, 0.18)
                     radius: 2
                     Rectangle {
                         width: parent.width * desk.progress
                         height: 3
-                        color: desk.peach
+                        color: desk.accent
                         radius: 2
                     }
                 }
@@ -314,11 +315,11 @@ Item {
                             width: 34
                             height: 25
                             radius: 12
-                            color: today ? desk.peach : "transparent"
+                            color: today ? desk.accent : "transparent"
                             Label {
                                 anchors.centerIn: parent
                                 font.pixelSize: 12
-                                color: parent.today ? "#10152e" : parent.index < 7 ? desk.lilac : "#f2efff"
+                                color: parent.today ? Commons.Color.background : parent.index < 7 ? desk.secondary : Commons.Color.foreground
                                 text: parent.index < 7 ? ["M", "T", "W", "T", "F", "S", "S"][parent.index] : parent.day > 0 && parent.day <= new Date(desk.now.getFullYear(), desk.now.getMonth() + 1, 0).getDate() ? parent.day : ""
                             }
                         }
@@ -360,7 +361,7 @@ Item {
                                             width: 3
                                             radius: 1.5
                                             anchors.bottom: parent.bottom
-                                            color: meter.index === 1 ? desk.peach : desk.lilac
+                                            color: meter.index === 1 ? desk.accent : desk.secondary
                                             height: Math.max(2, Math.min(26, (desk.history[meter.index][index + desk.history[meter.index].length - 28] || 0) * 26 / (meter.index === 2 ? 950 : 100)))
                                         }
                                     }

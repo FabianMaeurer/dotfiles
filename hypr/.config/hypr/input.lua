@@ -55,3 +55,12 @@ hl.config({
 -- Enable touchpad gestures for moving focus (helpful on scrolling layout).
 -- hl.gesture({ fingers = 3, direction = "left", action = function() hl.dispatch(hl.dsp.focus({ direction = "l" })) end })
 -- hl.gesture({ fingers = 3, direction = "right", action = function() hl.dispatch(hl.dsp.focus({ direction = "r" })) end })
+
+-- omarchy-magic-mouse: the daemon does acceleration, scrolling and momentum
+-- itself, so Hyprland/libinput must stay out of the way for the virtual device.
+hl.device({
+  name = "magic-mouse-omarchy",
+  sensitivity = 0,
+  accel_profile = "flat",
+  natural_scroll = false,
+})
